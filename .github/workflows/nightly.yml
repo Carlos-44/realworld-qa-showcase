@@ -9,6 +9,62 @@ permissions:
   contents: read
 
 jobs:
+  frontend_nightly:
+    name: Frontend Unit & Component Tests
+    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+        continue-on-error: true # the reporter step below decides pass or fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-unit-results
+          path: test-results/unit-results.xml
+          retention-days: 30
+      - uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Nightly Unit Tests
+          path: test-results/unit-results.xml
+          reporter: java-junit
+          fail-on-error: true
+
+  backend_nightly:
+    name: Backend Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Run Jest (Prisma is mocked, no database needed)
+        run: |
+          mkdir -p ../test-results
+          npx jest --config jest.config.ts --ci --json --outputFile=../test-results/backend-results.json
+        working-directory: backend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-backend-results
+          path: test-results/backend-results.json
+          retention-days: 30
+
   e2e_nightly:
     name: E2E Tests (Full Regression)
     runs-on: ubuntu-24.04 # Playwright 1.55.1 does not support ubuntu-26.04 (ubuntu-latest)
@@ -81,12 +137,14 @@ jobs:
 
   nightly_summary:
     name: Nightly Pipeline Summary
-    needs: [e2e_nightly, publish_report]
+    needs: [frontend_nightly, backend_nightly, e2e_nightly, publish_report]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Summary
         env:
+          FRONTEND: ${{ needs.frontend_nightly.result }}
+          BACKEND: ${{ needs.backend_nightly.result }}
           E2E: ${{ needs.e2e_nightly.result }}
           PUBLISH: ${{ needs.publish_report.result }}
         run: |
@@ -94,6 +152,8 @@ jobs:
             echo "## Nightly QA Pipeline Summary"
             echo "| Stage | Status |"
             echo "| --- | --- |"
+            echo "| Frontend Unit Tests | $FRONTEND |"
+            echo "| Backend Unit Tests | $BACKEND |"
             echo "| E2E Tests (Nightly) | $E2E |"
             echo "| Publish Report | $PUBLISH |"
             echo ""

@@ -42,6 +42,30 @@ jobs:
           reporter: java-junit
           fail-on-error: true
 
+  backend_tests:
+    name: Backend Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Run Jest (Prisma is mocked, no database needed)
+        run: |
+          mkdir -p ../test-results
+          npx jest --config jest.config.ts --ci --json --outputFile=../test-results/backend-results.json
+        working-directory: backend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results
+          path: test-results/backend-results.json
+          retention-days: 14
+
   compile:
     name: Compile Frontend
     needs: unit_tests
@@ -63,7 +87,7 @@ jobs:
 
   smoke_tests:
     name: Smoke Tests (Docker Stack)
-    needs: compile
+    needs: [compile, backend_tests]
     runs-on: ubuntu-24.04 # Playwright 1.55.1 does not support ubuntu-26.04 (ubuntu-latest)
     timeout-minutes: 20
     permissions:
@@ -143,13 +167,14 @@ jobs:
 
   pipeline_summary:
     name: Pipeline Summary
-    needs: [unit_tests, compile, smoke_tests, build_docker]
+    needs: [unit_tests, backend_tests, compile, smoke_tests, build_docker]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Summary
         env:
           UNIT: ${{ needs.unit_tests.result }}
+          BACKEND: ${{ needs.backend_tests.result }}
           COMPILE: ${{ needs.compile.result }}
           SMOKE: ${{ needs.smoke_tests.result }}
           DOCKER: ${{ needs.build_docker.result }}
@@ -159,6 +184,7 @@ jobs:
             echo "| Stage | Status |"
             echo "| --- | --- |"
             echo "| Unit & Component Tests | $UNIT |"
+            echo "| Backend Unit Tests | $BACKEND |"
             echo "| Compile Frontend | $COMPILE |"
             echo "| Smoke Tests | $SMOKE |"
             echo "| Build & Push Docker | $DOCKER |"

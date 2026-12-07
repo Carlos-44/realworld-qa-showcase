@@ -1,6 +1,7 @@
 import * as bcrypt from 'bcryptjs';
-import { createUser, getCurrentUser, login, updateUser } from '../../app/routes/auth/auth.service';
+// prisma-mock must load before the service so the service gets the mocked Prisma client
 import prismaMock from '../prisma-mock';
+import { createUser, getCurrentUser, login, updateUser } from '../../app/routes/auth/auth.service';
 
 describe('AuthService', () => {
   describe('createUser', () => {
