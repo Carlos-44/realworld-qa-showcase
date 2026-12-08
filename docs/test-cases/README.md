@@ -2,6 +2,8 @@
 
 One manual test-case file per test case. TC-001 to TC-014 keep their GitHub Issue IDs (#1 to #14). TC-001 to TC-013 are automated in `e2e/tests/*.spec.js`, and TC-014 in `frontend/src/__tests__/Auth.test.jsx`. TC-015 to TC-029 have no automated test yet.
 
+For the step-by-step contents of every automated test, see the per-project docs: [e2e/TEST_CASES.md](../../e2e/TEST_CASES.md) (Playwright), [frontend/TEST_CASES.md](../../frontend/TEST_CASES.md) (Vitest) and [backend/TEST_CASES.md](../../backend/TEST_CASES.md) (Jest).
+
 | TC ID | Feature | Status | Automation file — test name | Manual file |
 |---|---|---|---|---|
 | TC-001 | [F-01](../features/F-01-authentication.md) | Automated | `e2e/tests/auth.spec.js` — [TC-001] [smoke] User can register a new account | [TC-001-user-can-register-a-new-account.md](TC-001-user-can-register-a-new-account.md) |
